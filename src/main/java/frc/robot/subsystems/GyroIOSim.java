@@ -1,14 +1,22 @@
-// GyroIOSim.java
+
 package frc.robot.subsystems;
 
 import org.wpilib.math.geometry.Rotation2d;
 
-/** Donanım ya da vendor kütüphanesi gerektirmeyen sanal gyro. */
+/**
+ * Donanım gerektirmeyen sanal gyro.
+ */
 public class GyroIOSim implements GyroIO {
+
     private double headingRad = 0.0;
 
-    /** Her döngüde çağrılır: dönüş hızı (rad/s) ve döngü süresi (s). */
-    public void update(double angularVelocityRadPerSec, double dtSeconds) {
+    /**
+     * Açısal hız ve geçen süreye göre açıyı günceller.
+     */
+    public void update(
+        double angularVelocityRadPerSec,
+        double dtSeconds
+    ) {
         headingRad += angularVelocityRadPerSec * dtSeconds;
     }
 

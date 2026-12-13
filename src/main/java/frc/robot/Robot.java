@@ -10,7 +10,9 @@ import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.telemetry.Telemetry;
 
 import frc.robot.subsystems.Drive;
+import frc.robot.subsystems.GyroIO;
 import frc.robot.subsystems.GyroIOSim;
+import frc.robot.subsystems.GyroMonitor;
 
 public class Robot extends TimedRobot {
 
@@ -26,8 +28,14 @@ public class Robot extends TimedRobot {
 
   private final XboxController driverController = new XboxController(0);
   private final Drive drive = new Drive();
-  private final GyroIOSim gyro = new GyroIOSim();
   private final Field2d field = new Field2d();
+
+  // Şimdilik sanal gyro kullanılıyor (gerçek Pigeon sınıfı kütüphanede hazır olunca değiştirilecek)
+  private final GyroIOSim simGyro = new GyroIOSim();
+  private final GyroIO gyro = simGyro;
+
+  // Gyro'nun çalıştığını terminalde ve sahada gösterir
+  private final GyroMonitor gyroMonitor = new GyroMonitor();
 
   // Ani hız değişimlerini sınırlayan yumuşatıcılar
   private final SlewRateLimiter speedLimiter = new SlewRateLimiter(kSpeedSlewRate);
@@ -45,7 +53,7 @@ public class Robot extends TimedRobot {
   private void updateSimField(double speed, double rotation) {
     double v = speed * kMaxLinearSpeed;
     double w = rotation * kMaxAngularSpeed;
-    gyro.update(w, kDt);
+    simGyro.update(w, kDt);
 
     simHeading += w * kDt;
     simX += v * Math.cos(simHeading) * kDt;
@@ -57,6 +65,7 @@ public class Robot extends TimedRobot {
   @Override
   public void robotPeriodic() {
     Telemetry.log("Field", field);
+    gyroMonitor.periodic(gyro);
   }
 
   @Override
@@ -79,19 +88,23 @@ public class Robot extends TimedRobot {
   public void teleopPeriodic() {
     // Ölü bölge hem uygulanır hem de değer yeniden ölçeklenir
     double yAxis = MathUtil.applyDeadband(-driverController.getLeftY(), kDeadband);
-    double xAxis = MathUtil.applyDeadband(-driverController.getRightX(), kDeadband);
+    // Simülasyonda klavyede Axis 4 olmadığı için dönmeyi A/D (Axis 0) ile yap
+    double rotInput = isSimulation() ? driverController.getLeftX() : driverController.getRightX();
+    double xAxis = MathUtil.applyDeadband(-rotInput, kDeadband);
 
     // Ani hız değişimlerini yumuşat (slew rate limiter)
     yAxis = speedLimiter.calculate(yAxis);
     xAxis = rotLimiter.calculate(xAxis);
 
     boolean isAPressed = driverController.getAButton(); // şimdilik kullanılmıyor
+
+    // Test: A tuşu gyro yönünü yazdırır, B tuşu sıfırlar
     if (isAPressed) {
-  System.out.println("Gyro: " + gyro.getRotation().getDegrees() + " derece");
-}
-if (driverController.getBButton()) {
-  gyro.zero();
-}
+      System.out.println("Gyro: " + gyro.getRotation().getDegrees() + " derece");
+    }
+    if (driverController.getBButton()) {
+      gyro.zero();
+    }
 
     drive.drive(yAxis, xAxis);
 
