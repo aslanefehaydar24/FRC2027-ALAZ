@@ -12,6 +12,7 @@ import org.wpilib.telemetry.Telemetry;
 import frc.robot.subsystems.Drive;
 import frc.robot.subsystems.EncoderIOSim;
 import frc.robot.subsystems.GyroIOSim;
+import frc.robot.subsystems.Odometry;
 
 public class Robot extends TimedRobot {
 
@@ -35,6 +36,11 @@ public class Robot extends TimedRobot {
   private final EncoderIOSim leftEncoder = new EncoderIOSim();
   private final EncoderIOSim rightEncoder = new EncoderIOSim();
   private final Field2d field = new Field2d();
+  // Odometri tahmini: simülasyondaki gerçek konumla karşılaştırmak için ayrı bir saha
+  private final Field2d odometryField = new Field2d();
+  // Gyro + encoder'lardan konum tahmini (başlangıç konumu = sanal sahadaki başlangıç)
+  private final Odometry odometry =
+      new Odometry(gyro, leftEncoder, rightEncoder, new Pose2d(8.0, 4.0, new Rotation2d()));
 
   // Ani hız değişimlerini sınırlayan yumuşatıcılar
   private final SlewRateLimiter speedLimiter = new SlewRateLimiter(kSpeedSlewRate);
@@ -70,7 +76,16 @@ public class Robot extends TimedRobot {
 
   @Override
   public void robotPeriodic() {
+    // Odometriyi her döngüde güncelle
+    odometry.update();
+    Pose2d odoPose = odometry.getPose();
+    odometryField.setRobotPose(odoPose);
+
     Telemetry.log("Field", field);
+    Telemetry.log("OdometryField", odometryField);
+    Telemetry.log("Odometry/XMeters", odoPose.getX());
+    Telemetry.log("Odometry/YMeters", odoPose.getY());
+    Telemetry.log("Odometry/HeadingDeg", odoPose.getRotation().getDegrees());
     // Encoder değerlerini (mesafe, hız) panele gönderir
     Telemetry.log("Encoders/LeftDistanceM", leftEncoder.getDistanceMeters());
     Telemetry.log("Encoders/RightDistanceM", rightEncoder.getDistanceMeters());
@@ -95,6 +110,8 @@ public class Robot extends TimedRobot {
     // Her teleop başında encoder'ları sıfırla
     leftEncoder.reset();
     rightEncoder.reset();
+    // Encoder sıfırlandı: odometriyi mevcut konumdan yeniden başlat
+    odometry.resetPose(odometry.getPose());
   }
 
   @Override
@@ -113,6 +130,8 @@ public class Robot extends TimedRobot {
     }
     if (driverController.getBButton()) {
       gyro.zero();
+      // Gyro referansı değişti: konumu koruyup yönü yeniden hizala
+      odometry.resyncHeading();
     }
 
     drive.drive(yAxis, xAxis);
